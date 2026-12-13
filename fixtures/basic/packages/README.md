@@ -1,0 +1,1 @@
+Small local packages the fixture's tests import, installed as `file:` dependencies so they sit in `node_modules` and Vitest externalizes them. Reconstructed in U02 from what the tests expect; the originals were not kept.

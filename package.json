@@ -1,0 +1,14 @@
+{
+  "name": "mitose-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=24.22.2"
+  },
+  "scripts": {
+    "build": "pnpm --filter mitose build",
+    "check:fixtures": "node scripts/check-fixtures.mjs",
+    "test:stress": "pnpm --filter mitose test:stress"
+  }
+}

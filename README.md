@@ -27,7 +27,11 @@ pnpm check:fixtures       # stock Vitest vs Mitose on fixtures/basic
 pnpm test:stress          # 300 forks of a warmed process, 4 at a time
 ```
 
-`pnpm check:fixtures` runs the main suite once under stock Vitest and twice under Mitose (the first run records which modules to preload, the second uses that record), compares every test's status, then runs the crash suite under both and compares each file's pass or fail result. It fails on any difference, on a failing stock test, on a crashed Mitose run, or if the fork mode is not `rebirth`.
+`pnpm check:fixtures` runs the main suite once under stock Vitest and twice under Mitose. The first Mitose run records which modules to preload, and the second uses that record. Each Mitose run is compared with stock on the exit code, the number of unhandled errors, and every test's state.
+
+It then runs the crash suite under both pools and compares the exit code, the number of unhandled errors, and each file's state. Both logs must also report the process that dies in teardown (see `fixtures/basic/crash/README.md`).
+
+The check fails on any difference, on a stock main suite that is not green, on a run that crashed, or if the fork mode is not `rebirth`. `pnpm check:fixtures:fault` plants a pool fault and passes only if the check catches it.
 
 To use the pool in a Vitest config:
 
@@ -37,6 +41,8 @@ import { mitosePool } from 'mitose'
 
 export default defineConfig({ test: { pool: mitosePool() } })
 ```
+
+If a test file's process dies during teardown (for example in an environment's teardown), Mitose logs it and leaves the exit code alone, as stock Vitest does. Stock Vitest first waits out its 60 s stop timeout; Mitose does not wait. To fail the run instead, use `mitosePool({ teardownCrash: 'error' })`.
 
 ## License
 

@@ -19,6 +19,7 @@
     "ssr-pkg": "file:packages/ssr-pkg",
     "state-pkg": "file:packages/state-pkg",
     "vitest": "5.0.1",
+    "vitest-environment-abort": "file:crash/vitest-environment-abort",
     "zod": "3.25.76"
   }
 }

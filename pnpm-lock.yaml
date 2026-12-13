@@ -213,6 +213,9 @@ importers:
       vitest:
         specifier: 5.0.1
         version: 5.0.1(jsdom@26.1.0)(vite@8.4.2)
+      vitest-environment-abort:
+        specifier: file:crash/vitest-environment-abort
+        version: file:fixtures/basic/crash/vitest-environment-abort
       zod:
         specifier: 3.25.76
         version: 3.25.76
@@ -806,6 +809,9 @@ packages:
       yaml:
         optional: true
 
+  vitest-environment-abort@file:fixtures/basic/crash/vitest-environment-abort:
+    resolution: {directory: fixtures/basic/crash/vitest-environment-abort, type: directory}
+
   vitest@5.0.1:
     resolution: {integrity: sha512-iA95lQbKEkvrtTkdAgnWbXfbipWiiWe/hDl2P5tMi6WFwD76G0NxXAGp/M9EOcYupeGJRr6wppMc7CoA41TQjg==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
@@ -1334,6 +1340,8 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
+
+  vitest-environment-abort@file:fixtures/basic/crash/vitest-environment-abort: {}
 
   vitest@5.0.1(jsdom@26.1.0)(vite@8.4.2):
     dependencies:

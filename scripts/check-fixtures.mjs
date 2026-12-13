@@ -5,6 +5,7 @@
 //               Compared with stock: exit code, unhandled error count, per-test state.
 //   crash suite (crash/): fault injection, stock (STOCK=1) and Mitose once each.
 //               Compared with stock: exit code, unhandled error count, per-file state.
+//               Both logs must also report the process that dies in teardown.
 //
 // Results come from scripts/fixture-reporter.mjs, not Vitest's JSON reporter: a worker that
 // dies is an unhandled error, not a failed test, and the JSON reporter still calls its file
@@ -133,6 +134,17 @@ if (cStock.report && (cStock.exit === 'exit 0' || errorCount(cStock) === 0)) {
 }
 compareRun('crash suite', cStock, cMt);
 compare('crash suite, crash-mitose: per file', cMt.label, files(cStock), files(cMt));
+// A process that dies in teardown is no unhandled error in either pool, only a logged
+// line, so check the logs: both must report it, or teardown.test.ts no longer tests it.
+const teardownLogged = {
+  [cStock.label]: /Failed to terminate forks worker for test files \S*crash\/teardown\.test\.ts/,
+  [cMt.label]: /\[mitose\] child for crash\/teardown\.test\.ts died during teardown/,
+};
+for (const r of [cStock, cMt]) {
+  const seen = teardownLogged[r.label].test(fs.readFileSync(r.log, 'utf8'));
+  console.log(`  ${r.label}: teardown crash ${seen ? 'logged' : 'NOT logged'}`);
+  if (!seen) problem(r === cStock ? 'stock' : 'difference', r.label, `${r.label} did not log the crash in teardown.test.ts's environment teardown`);
+}
 
 // 6. Fork mode of the second run.
 let forkModes = [];

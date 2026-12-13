@@ -50,6 +50,11 @@ class Pool {
     this.manifestPath = options.manifest ?? path.join(os.tmpdir(), 'mitose-manifest.json');
     this.minUses = options.minUses ?? 1;
     this.warmEnabled = options.warm !== false;
+    // A test file's process that dies during teardown: 'warn' (default, as stock Vitest
+    // does) logs it; 'error' also fails the run. See MitoseWorker.onChildGone.
+    if (options.teardownCrash != null && options.teardownCrash !== 'warn' && options.teardownCrash !== 'error') {
+      throw new TypeError(`[mitose] teardownCrash must be 'warn' or 'error', got ${JSON.stringify(options.teardownCrash)}`);
+    }
     this.zygotes = new Map();
     this.pending = new Map();
     this.tokens = new Map(); // fork token -> worker, kept until the child has exited
@@ -684,10 +689,16 @@ class MitoseWorker {
   onChildGone() {
     if (this.stopRequested && !this.stoppedSeen) {
       // Vitest stops listening for exits once it asks a worker to stop, then waits up to
-      // a minute for "stopped". A child that died in teardown answers with the error.
-      const error = new Error(`[mitose] child for ${this.file ?? 'a test file'} ended during teardown (${describeExit(this.exitInfo)})`);
+      // a minute for "stopped". Stock forks waits that minute out, then only logs that it
+      // could not terminate the worker: no error, exit code unchanged. Mitose answers at
+      // once and logs the death the same way. teardownCrash: 'error' also fails the run,
+      // through process.exitCode (Vitest only ever sets it to 1), because an error sent
+      // with "stopped" can arrive after Vitest has reported the run.
+      const strict = this.pool.options.teardownCrash === 'error';
+      this.options.project.vitest.logger.error(`[mitose] child for ${this.file ?? 'a test file'} died during teardown (${describeExit(this.exitInfo)})${strict ? '' : '; set teardownCrash: \'error\' to fail the run'}`);
+      if (strict) process.exitCode = 1;
       this.stoppedSeen = true;
-      return this.emitMessage({ type: 'stopped', __vitest_worker_response__: true, error });
+      return this.emitMessage({ type: 'stopped', __vitest_worker_response__: true });
     }
     if (this.stoppedSeen) return this.events.emit('exit', 0, null);
     const sig = this.exitInfo?.signal ? signalName(this.exitInfo.signal) : null;

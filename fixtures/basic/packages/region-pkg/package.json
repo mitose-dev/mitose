@@ -1,7 +1,1 @@
-{
-  "name": "region-pkg",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "exports": "./index.js"
-}
+{"name":"region-pkg","version":"1.0.0","type":"module","main":"index.js"}

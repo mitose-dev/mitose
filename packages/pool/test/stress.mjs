@@ -2,6 +2,10 @@
 // --single-threaded). Forks N children from a warmed parent, P at a time; each child does
 // GC-heavy and JIT-heavy work plus async fs/crypto, then reports and exits. A child that
 // does not finish within HANG_MS counts as a hang and is killed.
+//
+// Exits 1 unless all N children finished, with no crash and no hang.
+// STRESS_FAULT=abort|hang plants a fault in every 50th child (from child 7) to prove that:
+// abort calls process.abort(), hang never exits.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,6 +18,9 @@ const MODE = process.env.MODE ?? 'none';
 const N = Number(process.env.N ?? 60);
 const P = Number(process.env.P ?? 4);
 const HANG_MS = Number(process.env.HANG_MS ?? 20000);
+const FAULT = process.env.STRESS_FAULT;
+if (FAULT && FAULT !== 'abort' && FAULT !== 'hang') { console.log(`unknown STRESS_FAULT=${FAULT} (abort or hang)`); process.exit(2); }
+const faulty = (i) => FAULT && i % 50 === 7;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mitose-stress-'));
 
 if (MODE === 'rb') {
@@ -58,6 +65,8 @@ function v8Threads() {
 
 async function child(i) {
   const w = childWork();
+  if (faulty(i) && FAULT === 'abort') process.abort();
+  if (faulty(i) && FAULT === 'hang') await new Promise(() => setInterval(() => {}, 1000));
   await fs.promises.readFile(import.meta.filename);
   await new Promise((res, rej) => crypto.pbkdf2('p', 's', 2000, 32, 'sha256', (e) => (e ? rej(e) : res())));
   if (process.env.WT) {
@@ -73,7 +82,7 @@ async function child(i) {
 }
 
 const results = [];
-let hangs = 0, crashes = 0, quiesceUs = 0;
+let hangs = 0, crashes = 0, unreadable = 0, quiesceUs = 0;
 const t0 = performance.now();
 for (let base = 0; base < N; base += P) {
   const pids = new Map();
@@ -104,7 +113,7 @@ for (let base = 0; base < N; base += P) {
     if (fs.existsSync(file)) {
       // the file can be seen before it is fully written
       let r; for (let t = 0; t < 50 && !r; t++) { try { r = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { await new Promise((x) => setTimeout(x, 5)); } }
-      results.push(r);
+      if (r) results.push(r); else unreadable++;
     } else {
       let alive = true; try { process.kill(pid, 0); } catch { alive = false; }
       if (alive) { hangs++; try { process.kill(pid, 'SIGKILL'); } catch {} } else crashes++;
@@ -113,11 +122,17 @@ for (let base = 0; base < N; base += P) {
   native.reap();
 }
 const ms = results.map((r) => r.ms).sort((a, b) => a - b);
+const ok = results.length === N && hangs === 0 && crashes === 0 && unreadable === 0;
 console.log(JSON.stringify({
-  mode: MODE, children: N, finished: results.length, hangs, crashes,
+  mode: MODE, fault: FAULT ?? null, children: N, finished: results.length, hangs, crashes, unreadable,
   medianChildWorkMs: Math.round(ms[ms.length >> 1] ?? 0),
   v8WorkersInChild: [...new Set(results.map((r) => r.v8Workers))],
   avgQuiesceUs: Math.round(quiesceUs / N),
   wallMs: Math.round(performance.now() - t0),
 }));
 fs.rmSync(dir, { recursive: true, force: true });
+if (!ok) {
+  console.log(`FAIL: ${N - results.length} of ${N} children did not finish (${crashes} crashed, ${hangs} hung, ${unreadable} unreadable)`);
+  process.exit(1);
+}
+console.log(`PASS: all ${N} children finished`);

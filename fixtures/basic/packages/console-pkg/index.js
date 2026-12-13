@@ -1,5 +1,3 @@
-// Feature-detects the console at load (as react-dom does with console.timeStamp) and keeps
-// the console it saw.
-const c = console;
-export const hasTimeStamp = typeof c.timeStamp === 'function';
-export const log = (...args) => c.log(...args);
+// feature-detects the console while loading, like react-dom
+export const hasTimeStamp = typeof console.timeStamp === 'function';
+export const log = console.log.bind(console);

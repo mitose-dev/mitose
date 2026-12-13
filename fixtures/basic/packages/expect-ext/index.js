@@ -1,7 +1,3 @@
-// Extends the global `expect` while loading, like jest-dom does: needs Vitest's globals.
-globalThis.expect.extend({
-  toBeFoo(received) {
-    const pass = received === 'foo';
-    return { pass, message: () => `expected ${JSON.stringify(received)}${pass ? ' not' : ''} to be "foo"` };
-  },
-});
+// like @testing-library/jest-dom: extends the global expect while loading
+expect.extend({ toBeFoo(received) { return { pass: received === 'foo', message: () => `expected ${received} to be foo` }; } });
+export const loaded = true;

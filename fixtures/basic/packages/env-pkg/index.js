@@ -1,2 +1,2 @@
-// Reads an env var at load that the fixture's setup file sets.
-export const mode = process.env.APP_MODE;
+// reads an env var that the setup file sets, while loading
+export const mode = process.env.APP_MODE ?? 'unset';

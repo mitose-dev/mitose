@@ -1,7 +1,1 @@
-{
-  "name": "state-pkg",
-  "version": "0.0.0",
-  "private": true,
-  "type": "module",
-  "exports": "./index.js"
-}
+{"name":"state-pkg","version":"1.0.0","main":"index.js","type":"commonjs"}

@@ -7,7 +7,7 @@ A native N-API addon does the fork; an `LD_PRELOAD` library (`rebirth.so`) keeps
 
 - `packages/pool/`: package `mitose`. `src/pool.mjs` (the pool, runs in Vitest's main process), `src/zygote.mjs` (zygote and forked children), `src/frames.mjs` (socket framing), `native/fork.c` (fork addon), `native/rebirth.c` (V8 worker rebirth preload), `test/stress.mjs` (fork-safety stress test), `build.sh` (compiles into `build/`, git-ignored).
 - `fixtures/basic/`: Vitest project compared against stock Vitest. `tests/` main suite, `crash/` fault injection, three configs (stock, Mitose, crash).
-- `scripts/check-fixtures.mjs`: fixture parity check (`pnpm check:fixtures`).
+- `scripts/check-fixtures.mjs`: fixture parity check (`pnpm check:fixtures`), using `scripts/fixture-reporter.mjs`. `scripts/check-fixtures-fault.mjs` proves it catches a planted pool fault (`pnpm check:fixtures:fault`).
 - `harness/`, `suites/`: benchmark harness and suites (later units).
 - `.depot/workflows/`: CI (later unit).
 

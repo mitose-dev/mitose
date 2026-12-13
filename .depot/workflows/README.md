@@ -36,4 +36,7 @@ depot ci metrics --run <run-id> --org <org-id>
 
 ## Cost guards
 
-Depot's documentation describes no spending or threshold alerts. It offers usage caps: a monthly minute limit per product, set in the organization's Settings, after which jobs do not start until the next billing period. Every job also sets `timeout-minutes`, so a hung job cannot run for long.
+Depot offers no spending or threshold alerts (checked in the docs and the dashboard, December 2026). It offers usage caps instead: a monthly limit per product, set in the organization's Settings, after which jobs do not start until the next billing period.
+
+- Depot CI cap: 66,700 vCPU-minutes per month, about $200 at the list rate of $0.003 per vCPU-minute.
+- Every job sets `timeout-minutes`, so a hung job cannot run for long.

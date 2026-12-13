@@ -1,0 +1,64 @@
+name: hello
+
+# Manual only. This repo is public: no push, pull_request or
+# pull_request_target triggers, and no secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello:
+    name: hello (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - depot-ubuntu-24.04
+          - depot-ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Enable pnpm
+        run: |
+          corepack enable
+          pnpm -v
+
+      - name: Environment
+        run: |
+          echo "== uname"; uname -a
+          echo "== nproc"; nproc
+          echo "== cpu model"; lscpu | grep -E '^(Model name|Architecture|Socket|Core|Thread|CPU\(s\))' || true
+          grep -m1 -E '^(model name|CPU part)' /proc/cpuinfo || true
+          echo "== memory"; free -h
+          echo "== transparent huge pages"
+          cat /sys/kernel/mm/transparent_hugepage/enabled
+          cat /sys/kernel/mm/transparent_hugepage/defrag
+          echo "== cgroup"
+          cat /proc/self/cgroup
+          stat -fc 'cgroup fs: %T' /sys/fs/cgroup
+          cg=/sys/fs/cgroup$(awk -F: '$1 == "0" { print $3 }' /proc/self/cgroup)
+          echo "own cgroup: $cg"
+          echo "controllers: $(cat /sys/fs/cgroup/cgroup.controllers 2>/dev/null || echo none)"
+          # The root cgroup has no cpu.max or memory.max: absent means unlimited.
+          for f in cpu.max cpu.weight memory.max memory.high memory.swap.max; do
+            if [ -r "$cg/$f" ]; then
+              echo "$f: $(cat "$cg/$f")"
+            else
+              echo "$f: absent (no limit at $cg)"
+            fi
+          done
+          echo "== gcc"; gcc --version
+          echo "== node"; node -v

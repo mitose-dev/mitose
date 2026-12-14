@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema.json",
+  "name": "tanstack-query",
+  "description": "TanStack Query unit tests of six packages (query-core, react-query, preact-query, vue-query, solid-query, svelte-query), type checking off.",
+  "visibility": "public",
+  "source": {
+    "repo": "https://github.com/TanStack/query",
+    "commit": "f77b5c25f989d9793b36a26090b87373feefd2bf"
+  },
+  "cwd": ".",
+  "packageManager": { "name": "pnpm", "version": "12.18.0", "install": ["install", "--frozen-lockfile"] },
+  "vitest": { "version": "5.0.5" },
+  "overlay": { "template": "vitest.bench.config.ts", "target": "vitest.bench.config.ts" },
+  "run": {
+    "command": ["pnpm", "exec", "vitest", "run"],
+    "args": ["--config", "{overlay}"],
+    "env": { "VITE_CONFIG_NATIVE_IGNORE_WARNING": "true" }
+  },
+  "exclude": [],
+  "expected": { "tests": 2172, "files": 114 },
+  "arms": {
+    "stock": { "description": "Stock Vitest, each package's own pool and isolation." },
+    "no-isolate": { "description": "Stock Vitest without isolation: the ceiling.", "args": ["--no-isolate"] },
+    "mitose": { "description": "The Mitose pool.", "env": { "MITOSE": "1" } },
+    "mitose-no-probe-cache": { "description": "The Mitose pool with the probe cache off.", "env": { "MITOSE": "1", "MITOSE_PROBE_CACHE": "0" } }
+  }
+}

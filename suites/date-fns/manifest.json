@@ -1,0 +1,27 @@
+{
+  "$schema": "../schema.json",
+  "name": "date-fns",
+  "description": "date-fns core unit tests: the \"main\" project of pkgs/core (Node only; the browser projects are not run). The repository pins no pnpm version; 11.22.0 is the one the 13 Dec benchmark installed with.",
+  "visibility": "public",
+  "source": {
+    "repo": "https://github.com/date-fns/date-fns",
+    "commit": "a9739fb3e5384a810e90d7376446f6d84ecc5029"
+  },
+  "cwd": "pkgs/core",
+  "packageManager": { "name": "pnpm", "version": "11.22.0", "install": ["install", "--frozen-lockfile"] },
+  "vitest": { "version": "5.0.1" },
+  "overlay": { "template": "vitest.bench.config.ts", "target": "pkgs/core/vitest.bench.config.ts" },
+  "run": {
+    "command": ["pnpm", "exec", "vitest", "run"],
+    "args": ["--config", "{overlay}"],
+    "env": { "VITE_CONFIG_NATIVE_IGNORE_WARNING": "true" }
+  },
+  "exclude": [],
+  "expected": { "tests": 3167, "files": 253 },
+  "arms": {
+    "stock": { "description": "Stock Vitest, isolated, the project's own forks pool." },
+    "no-isolate": { "description": "Stock Vitest without isolation: the ceiling.", "args": ["--no-isolate"] },
+    "mitose": { "description": "The Mitose pool.", "env": { "MITOSE": "1" } },
+    "mitose-no-probe-cache": { "description": "The Mitose pool with the probe cache off.", "env": { "MITOSE": "1", "MITOSE_PROBE_CACHE": "0" } }
+  }
+}

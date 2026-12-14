@@ -1,0 +1,14 @@
+{
+  "name": "@mitose/harness",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Benchmark harness for Mitose: suite manifests, prepare, resolve",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "mitose-harness": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

@@ -10,6 +10,8 @@
     "build": "pnpm --filter mitose build",
     "check:fixtures": "node scripts/check-fixtures.mjs",
     "check:fixtures:fault": "node scripts/check-fixtures-fault.mjs",
-    "test:stress": "pnpm --filter mitose test:stress"
+    "test:stress": "pnpm --filter mitose test:stress",
+    "harness": "node harness/src/cli.mjs",
+    "test:harness": "pnpm --filter @mitose/harness test"
   }
 }

@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { RESERVED_ENV } from './env.mjs';
 import { checkSchema, formatPath } from './schema-check.mjs';
 import { REPO_ROOT, SCHEMA_PATH, expandHome } from './paths.mjs';
 
@@ -15,7 +16,6 @@ const ARG_TOKENS = new Set(['overlay']);
 // Settings that depend on the machine; the run environment supplies them.
 const MACHINE_ARG = /^--(max-?workers|min-?workers)(=|$)/i;
 const SECRET_NAME = /(SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY|AUTH)/i;
-const RESERVED_ENV = { NODE_ENV: 'tests always run with NODE_ENV unset', PATH: 'the harness sets PATH (pinned node and pnpm first)' };
 const LOCAL_PATH = /^(\/|~\/)|\/home\/|\/Users\//;
 
 /** Reads a manifest file. Returns { manifest, file, dir, errors }; errors are { path, message }. */

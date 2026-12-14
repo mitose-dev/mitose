@@ -2,7 +2,7 @@
   "name": "@mitose/harness",
   "version": "0.0.0",
   "private": true,
-  "description": "Benchmark harness for Mitose: suite manifests, prepare, resolve",
+  "description": "Benchmark harness for Mitose: suite manifests, prepare, resolve, run",
   "license": "MIT",
   "type": "module",
   "bin": {

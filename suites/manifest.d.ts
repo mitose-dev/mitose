@@ -89,7 +89,7 @@ export interface Arm {
 export interface RunEnvironment {
   /** Prefix for the whole command, e.g. a wrapper that pins CPUs. */
   wrapper: string[];
-  /** Extra CLI arguments, e.g. a worker count. */
-  args: string[];
+  /** Vitest's --maxWorkers. */
+  workers: number;
   env: Record<string, string>;
 }

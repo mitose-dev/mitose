@@ -8,7 +8,7 @@ A native N-API addon does the fork; an `LD_PRELOAD` library (`rebirth.so`) keeps
 - `packages/pool/`: package `mitose`. `src/pool.mjs` (the pool, runs in Vitest's main process), `src/zygote.mjs` (zygote and forked children), `src/frames.mjs` (socket framing), `native/fork.c` (fork addon), `native/rebirth.c` (V8 worker rebirth preload), `test/stress.mjs` (fork-safety stress test), `build.sh` (compiles into `build/`, git-ignored).
 - `fixtures/basic/`: Vitest project compared against stock Vitest. `tests/` main suite, `crash/` fault injection, three configs (stock, Mitose, crash).
 - `scripts/check-fixtures.mjs`: fixture parity check (`pnpm check:fixtures`), using `scripts/fixture-reporter.mjs`. `scripts/check-fixtures-fault.mjs` proves it catches a planted pool fault (`pnpm check:fixtures:fault`).
-- `harness/`: package `@mitose/harness`, the benchmark harness CLI (`pnpm harness validate|resolve|prepare`), tests in `harness/test/` (`pnpm test:harness`). The run loop is a later unit.
+- `harness/`: package `@mitose/harness`, the benchmark harness CLI (`pnpm harness validate|prepare|resolve|run`), tests in `harness/test/` (`pnpm test:harness`). `harness/DESIGN.md` explains the runner: run order, arm isolation, cache policy, verdict, run directory layout.
 - `suites/`: suite manifests (`schema.json`, `manifest.d.ts`, one directory per public suite with its overlay template). Private suites live outside the repo.
 - `.depot/workflows/`: CI (later unit).
 

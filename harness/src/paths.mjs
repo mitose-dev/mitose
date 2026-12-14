@@ -64,11 +64,39 @@ export function tools() {
   };
 }
 
-/** The environment a suite command runs in: inherited, NODE_ENV removed, pinned tools first. */
+/**
+ * The environment `prepare` installs with: inherited (an install may need the caller's
+ * proxy or registry settings), NODE_ENV removed, pinned tools first. Runs never use it;
+ * they start from cleanEnv() in env.mjs.
+ * @param {{ pathPrefix: string[] }} t the tools
+ * @param {Record<string, string>} [extra]
+ * @returns {Record<string, string>}
+ */
 export function baseEnv(t, extra = {}) {
   const env = { ...process.env, PATH: [...t.pathPrefix, process.env.PATH ?? ''].join(path.delimiter), ...extra };
   delete env.NODE_ENV;
   // pnpm passes these to scripts it runs; drop the ones from `pnpm harness` itself.
   for (const k of Object.keys(env)) if (/^(npm_|PNPM_SCRIPT_SRC_DIR$)/.test(k)) delete env[k];
   return env;
+}
+
+/**
+ * Where a suite's pieces are on this machine.
+ * @param {object} m the manifest
+ * @param {{ dir: string, cache: string }} where the manifest's directory and the harness cache
+ * @returns {{ checkout: string, state: string, cwd: string, vitestRoot: string, overlay: string, template: string, fileList: string | null }}
+ */
+export function suitePaths(m, { dir, cache }) {
+  const checkout = m.visibility === 'public'
+    ? path.join(cache, 'checkouts', `${m.name}@${m.source.commit.slice(0, 12)}`)
+    : path.resolve(expandHome(m.source.path));
+  return {
+    checkout,
+    state: path.join(cache, 'state', m.name),
+    cwd: path.resolve(checkout, m.cwd),
+    vitestRoot: path.resolve(checkout, m.vitest.root ?? m.cwd),
+    overlay: path.resolve(checkout, m.overlay.target),
+    template: path.resolve(dir, m.overlay.template),
+    fileList: m.run.files ? path.resolve(dir, m.run.files) : null,
+  };
 }

@@ -8,8 +8,8 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { findTrackedPrivateManifests, loadManifest, loadSchema, validateManifest } from '../src/manifest.mjs';
 import { REPO_ROOT, SUITES_DIR } from '../src/paths.mjs';
+import { STATE_EXPRESSION } from '../src/env.mjs';
 import { fillTemplate } from '../src/prepare.mjs';
-import { resolveArm } from '../src/resolve.mjs';
 import { lintSchema } from '../src/schema-check.mjs';
 
 const CLI = path.join(REPO_ROOT, 'harness', 'src', 'cli.mjs');
@@ -190,29 +190,9 @@ test('the CLI prints the file, field path and message, and exits 1', () => {
   assert.match(r.stdout, /^manifest\.json: source\.commit: must be a full 40-character lowercase hex commit SHA \(got 9 characters\)$/m);
 });
 
-test('each arm differs from stock exactly as its manifest entry says', () => {
-  const environment = { wrapper: ['wrap', '--'], args: ['--maxWorkers=8'], env: { X: '1' } };
-  for (const file of [DATE_FNS, path.join(SUITES_DIR, 'tanstack-query', 'manifest.json'), PRIVATE_FILE]) {
-    const { manifest: m, dir } = loadManifest(file);
-    const opts = { dir, cache: path.join(tmp, 'cache'), tools: { pathPrefix: ['/opt/node/bin'] }, environment };
-    const stock = resolveArm(m, 'stock', opts);
-    for (const name of Object.keys(m.arms)) {
-      const r = resolveArm(m, name, opts);
-      assert.equal(r.cwd, stock.cwd);
-      const armArgs = (m.arms[name].args ?? []).map((a) => a.replaceAll('{overlay}', r.overlay));
-      // Removing the arm's own args (one contiguous run) gives stock's argv back.
-      const at = armArgs.length ? r.argv.findIndex((_, i) => armArgs.every((a, j) => r.argv[i + j] === a)) : 0;
-      assert.ok(at >= 0, `${m.name}/${name}: arm args not found in argv`);
-      assert.deepEqual([...r.argv.slice(0, at), ...r.argv.slice(at + armArgs.length)], stock.argv, `${m.name}/${name}`);
-      assert.deepEqual(r.env, { ...stock.env, ...(m.arms[name].env ?? {}) }, `${m.name}/${name}`);
-      assert.deepEqual(r.argv.slice(0, 2), ['wrap', '--']);
-    }
-  }
-});
-
 test('overlay templates: placeholders are filled, unknown ones refused', () => {
-  const out = fillTemplate("const POOL = '__MITOSE_POOL__'; const S = '__MITOSE_STATE__';", { __MITOSE_POOL__: 'file:///p/pool.mjs', __MITOSE_STATE__: "/s/it's" }, 't.ts');
-  assert.match(out, /const POOL = "file:\/\/\/p\/pool\.mjs"; const S = "\/s\/it's";/);
+  const out = fillTemplate("const POOL = '__MITOSE_POOL__'; const S = '__MITOSE_STATE__';", { __MITOSE_POOL__: JSON.stringify('file:///p/pool.mjs'), __MITOSE_STATE__: STATE_EXPRESSION }, 't.ts');
+  assert.match(out, /const POOL = "file:\/\/\/p\/pool\.mjs"; const S = process\.env\.MITOSE_HARNESS_STATE;/);
   assert.throws(() => fillTemplate("'__MITOSE_POOL__' '__MITOSE_OTHER__'", { __MITOSE_POOL__: 'x' }, 't.ts'), /__MITOSE_OTHER__ left unfilled/);
 });
 

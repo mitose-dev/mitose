@@ -1,6 +1,6 @@
 # Benchmark suites
 
-Each suite is a real Vitest project that the benchmark runs under stock Vitest and under Mitose. A suite is described by a manifest; the harness (`harness/`, run as `pnpm harness`) validates it, prepares the suite, and prints the exact command for each arm.
+Each suite is a real Vitest project that the benchmark runs under stock Vitest and under Mitose. A suite is described by a manifest; the harness (`harness/`, run as `pnpm harness`) validates it, prepares the suite, prints the exact command for each arm, and runs the benchmark.
 
 - `schema.json`: the manifest schema (strict: unknown keys are errors). `manifest.d.ts` has matching types.
 - `date-fns/`: date-fns core, the `main` project of `pkgs/core` (3,167 tests in 253 files).
@@ -26,7 +26,7 @@ Each public suite directory holds `manifest.json` and its overlay template.
 
 In `args`, `{overlay}` stands for the overlay's absolute path.
 
-What depends on the machine is not part of a manifest: the worker count, CPU pinning, and any command wrapper (for example one that pins CPUs). The run environment supplies them: `resolve` takes `--wrapper`, `--env` and extra arguments after `--`, and the validator rejects `--maxWorkers` in a manifest.
+What depends on the machine is not part of a manifest: the worker count, CPU pinning, and any command wrapper (for example one that pins CPUs). The run environment supplies them: `resolve` and `run` take `--workers`, `--wrapper` and `--env`, and the validator rejects `--maxWorkers` in a manifest. A manifest's `env` may not set `NODE_ENV`, `PATH`, or a variable the harness sets for every run (see `harness/DESIGN.md`).
 
 The four arms of the benchmark:
 
@@ -42,7 +42,7 @@ The four arms of the benchmark:
 An overlay is the suite's own config plus what the benchmark needs. It switches the pool with `MITOSE=1` and isolation with `ISOLATE=0`, so every arm runs the same config and the same files. Templates contain no paths of their own. `prepare` fills in the quoted placeholders and writes the result to `overlay.target`:
 
 - `'__MITOSE_POOL__'` (required): file URL of the pool (`packages/pool/src/pool.mjs`, or `--pool`).
-- `'__MITOSE_STATE__'`: the suite's state directory in the harness cache. It holds the pool's preload manifest.
+- `'__MITOSE_STATE__'`: the arm's Mitose state directory, which holds the pool's preload manifest and probe cache. It is filled with `process.env.MITOSE_HARNESS_STATE`, which the harness sets for each arm, so arms never share Mitose state. An overlay prepared before this was a fixed path; prepare the suite again.
 - `'__MITOSE_CHECKOUT__'`: the checkout root.
 
 The pool is imported only when `MITOSE=1`, so the stock arms never load Mitose code.

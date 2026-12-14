@@ -1,95 +1,46 @@
-// Turns a manifest and an arm into the exact command, directory and environment, without
-// running anything.
-import path from 'node:path';
-import { expandHome } from './paths.mjs';
-import { readFileList } from './manifest.mjs';
-
-/** Where a suite's pieces are on this machine. */
-export function suitePaths(m, { dir, cache }) {
-  const checkout = m.visibility === 'public'
-    ? path.join(cache, 'checkouts', `${m.name}@${m.source.commit.slice(0, 12)}`)
-    : path.resolve(expandHome(m.source.path));
-  const state = path.join(cache, 'state', m.name);
-  return {
-    checkout,
-    state,
-    poolManifest: path.join(state, 'mitose-manifest.json'),
-    cwd: path.resolve(checkout, m.cwd),
-    vitestRoot: path.resolve(checkout, m.vitest.root ?? m.cwd),
-    overlay: path.resolve(checkout, m.overlay.target),
-    template: path.resolve(dir, m.overlay.template),
-    fileList: m.run.files ? path.resolve(dir, m.run.files) : null,
-  };
-}
-
-export const EMPTY_ENVIRONMENT = Object.freeze({ wrapper: [], args: [], env: {} });
-
-/**
- * Resolves one arm. `environment` is the machine-dependent part (command wrapper, extra
- * args such as a worker count, extra env); a manifest never sets it.
- */
-export function resolveArm(m, armName, { dir, cache, tools, environment = EMPTY_ENVIRONMENT }) {
-  const arm = m.arms[armName];
-  if (!arm) throw new Error(`unknown arm "${armName}" (arms: ${Object.keys(m.arms).join(', ')})`);
-  const p = suitePaths(m, { dir, cache });
-  const expand = (a) => a.replaceAll('{overlay}', p.overlay);
-  const files = p.fileList ? readFileList(p.fileList) ?? [] : [];
-
-  const argv = [
-    ...environment.wrapper,
-    ...m.run.command,
-    ...(m.run.projects ?? []).flatMap((x) => ['--project', x]),
-    ...(m.run.args ?? []).map(expand),
-    ...(m.exclude ?? []).flatMap((e) => ['--exclude', e.files]),
-    ...(arm.args ?? []).map(expand),
-    ...environment.args,
-    ...files,
-  ];
-  const env = { ...(m.run.env ?? {}), ...(arm.env ?? {}), ...environment.env };
-  return {
-    suite: m.name,
-    visibility: m.visibility,
-    arm: armName,
-    cwd: p.cwd,
-    argv,
-    env,
-    unset: ['NODE_ENV'],
-    pathPrefix: tools.pathPrefix,
-    fileCount: files.length,
-    differsFromStock: { env: { ...(arm.env ?? {}) }, args: (arm.args ?? []).map(expand) },
-    environment,
-    overlay: p.overlay,
-    poolManifest: p.poolManifest,
-  };
-}
+// Printing run specs for `pnpm harness resolve`: exactly what `run` starts, without running it.
 
 const q = (s) => (/^[\w@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`);
 
-/** One shell line that runs the resolved command. `elide` replaces the file list with a count. */
-export function shellLine(r, { elide = false } = {}) {
-  const argv = elide && r.fileCount ? [...r.argv.slice(0, -r.fileCount).map(q), `<${r.fileCount} files>`] : r.argv.map(q);
-  const env = [
-    ...r.unset.map((k) => `-u ${k}`),
-    `PATH=${r.pathPrefix.map(q).join(':')}:"$PATH"`,
-    ...Object.entries(r.env).map(([k, v]) => `${k}=${q(v)}`),
-  ];
-  return `cd ${q(r.cwd)} && env ${env.join(' ')} ${argv.join(' ')}`;
+// A shell word for a spec value: the per-run tokens become shell variables.
+const word = (s) => s.split(/(\{run\}|\{state\})/).filter(Boolean)
+  .map((part) => (part === '{run}' ? '"$RUN_DIR"' : part === '{state}' ? '"$STATE_DIR"' : q(part))).join('');
+
+const shownArgv = (argv, files, elide) => (elide && files ? [...argv.slice(0, -files).map(word), `<${files} files>`] : argv.map(word));
+
+/**
+ * One shell line that runs the spec as `run` does: in an empty environment (env -i) with
+ * exactly the spec's variables, and fresh directories for the per-run tokens.
+ * @param {import('./spec.mjs').RunSpec} spec
+ * @param {{ files?: number, elide?: boolean }} [options] `files`: how many trailing argv entries are test files
+ * @returns {string}
+ */
+export function shellLine(spec, { files = 0, elide = false } = {}) {
+  const env = Object.entries(spec.env).map(([k, v]) => `${k}=${word(v)}`);
+  return `RUN_DIR=$(mktemp -d) STATE_DIR=$(mktemp -d); cd ${q(spec.cwd)} && env -i ${env.join(' ')} ${shownArgv(spec.argv, files, elide).join(' ')}`;
 }
 
-export function describe(r, { elide = false } = {}) {
+/**
+ * The human-readable form of one arm's spec.
+ * @param {{ suite: string, arm: string, spec: import('./spec.mjs').RunSpec, hash: string,
+ *   expected: { env: Record<string, string>, args: string[] }, files: number }} r
+ * @param {{ elide?: boolean }} [options]
+ * @returns {string}
+ */
+export function describe({ suite, arm, spec, hash, expected, files }, { elide = false } = {}) {
   const diff = [
-    ...Object.entries(r.differsFromStock.env).map(([k, v]) => `env ${k}=${v}`),
-    ...(r.differsFromStock.args.length ? [`args ${r.differsFromStock.args.join(' ')}`] : []),
+    ...Object.entries(expected.env).map(([k, v]) => `env ${k}=${v}`),
+    ...(expected.args.length ? [`args ${expected.args.join(' ')}`] : []),
   ];
-  const argv = elide && r.fileCount ? [...r.argv.slice(0, -r.fileCount).map(q), `<${r.fileCount} files>`] : r.argv.map(q);
   return [
-    `${r.suite} / ${r.arm}`,
-    `  cwd      ${r.cwd}`,
-    `  env      ${Object.entries(r.env).map(([k, v]) => `${k}=${v}`).join(' ') || '(none)'}`,
-    `  unset    ${r.unset.join(' ')}`,
-    `  PATH     ${r.pathPrefix.join(':')}:$PATH`,
-    `  command  ${argv.join(' ')}`,
+    `${suite} / ${arm}`,
+    `  spec     ${hash}`,
+    `  cwd      ${spec.cwd}`,
+    `  env      ${Object.entries(spec.env).map(([k, v]) => `${k}=${v}`).join('\n           ')}`,
+    `  command  ${shownArgv(spec.argv, files, elide).join(' ')}`,
+    `  versions node ${spec.versions.node}, pnpm ${spec.versions.pnpm}, vitest ${spec.versions.vitest}`,
+    `  files    overlay ${spec.files.overlay ?? '(not written yet: run prepare)'}, reporter ${spec.files.reporter}`,
     `  vs stock ${diff.join('; ') || '(baseline)'}`,
-    `  shell    ${shellLine(r, { elide })}`,
+    `  shell    ${shellLine(spec, { files, elide })}`,
   ].join('\n');
 }

@@ -4,8 +4,10 @@
 //   MITOSE=1   the Mitose pool (otherwise the project's own pool, "forks")
 //   ISOLATE=0  isolate: false (otherwise isolated, as stock Vitest; the suite's own
 //              config turns isolation off for speed)
-// The suite's root-level fsModuleCache is left out, as in the 13 Dec benchmark: a module
-// cache kept on disk between runs would make each run depend on the runs before it.
+// The suite's own root-level fsModuleCache setting is kept: it is how the maintainers run
+// the suite, and Vitest 5.0.5 turns it on by default. The harness warms it in its warm-up
+// rounds; its keys do not depend on the pool, so every arm reads the same entries
+// (harness/DESIGN.md, "Cache policy").
 // `pnpm harness prepare` fills in the quoted placeholders and writes the result to
 // pkgs/core/vitest.bench.config.ts in the checkout.
 import { mkdirSync } from 'node:fs';
@@ -26,5 +28,5 @@ if (process.env.MITOSE === '1') {
 }
 
 export default defineConfig({
-  test: { ...main.test, pool, isolate: process.env.ISOLATE !== '0' },
+  test: { ...main.test, fsModuleCache: suite.test?.fsModuleCache, pool, isolate: process.env.ISOLATE !== '0' },
 });

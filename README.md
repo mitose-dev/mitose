@@ -13,7 +13,7 @@ Research prototype, under verification. Linux only. It is not published to npm a
 - `packages/pool`: the pool (package `mitose`): `src/` (pool, zygote, framing), `native/` (fork addon, rebirth preload), `test/stress.mjs` (fork-safety stress test), `build.sh`.
 - `fixtures/basic`: a small Vitest project used to compare Mitose with stock Vitest. `tests/` is the main suite, `crash/` holds fault-injection files.
 - `scripts/check-fixtures.mjs`: the fixture parity check.
-- `harness/`: the benchmark harness (`pnpm harness`): validates suite manifests, prepares suites, and prints the exact command for each arm. See `harness/README.md`.
+- `harness/`: the benchmark harness (`pnpm harness`): validates suite manifests, prepares suites, prints the exact command for each arm, and runs the benchmark. See `harness/README.md` and `harness/DESIGN.md`.
 - `suites/`: benchmark suite manifests and their overlay configs. See `suites/README.md`.
 - `.depot/workflows/`: CI.
 

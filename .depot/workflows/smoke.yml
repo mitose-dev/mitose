@@ -1,0 +1,123 @@
+name: smoke
+
+# Manual only. This repo is public: no push, pull_request or
+# pull_request_target triggers, and no secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - depot-ubuntu-24.04
+          - depot-ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    # The crash suite's stock run alone waits 60 s on the teardown case, and both
+    # fixture checks run it.
+    timeout-minutes: 20
+    env:
+      MITOSE_RUNNER: ${{ matrix.runner }}
+      RESULTS: results
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # Every run step saves its output in results/, uploaded at the end.
+      - name: Enable pnpm
+        run: |
+          set -euo pipefail
+          mkdir -p "$RESULTS"
+          { corepack enable; pnpm -v; } 2>&1 | tee "$RESULTS/corepack.log"
+
+      - name: Install
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile 2>&1 | tee "$RESULTS/install.log"
+
+      - name: Build
+        id: build
+        run: |
+          set -euo pipefail
+          pnpm build 2>&1 | tee "$RESULTS/build.log"
+
+      # From here on, each step runs once the build has succeeded, even if an earlier
+      # check failed, so one failure does not hide the others. The job still fails.
+      - name: Environment report
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unset NODE_ENV
+          node scripts/env-report.mjs "$RESULTS/env.json" 2>&1 | tee "$RESULTS/env-report.log"
+
+      # What the zygote checks before it uses rebirth. If ok is false, the zygote exits
+      # with 77 and the pool falls back to --single-threaded, which check:fixtures rejects.
+      - name: Rebirth status
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unset NODE_ENV
+          LD_PRELOAD="$PWD/packages/pool/build/rebirth.so" node -p \
+            'JSON.stringify(require("./packages/pool/build/mitose_fork.node").rebirthStatus())' \
+            2>&1 | tee "$RESULTS/rebirth-status.json"
+
+      - name: Fixture parity check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unset NODE_ENV
+          pnpm check:fixtures 2>&1 | tee "$RESULTS/check-fixtures.log"
+
+      - name: Fixture fault check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unset NODE_ENV
+          pnpm check:fixtures:fault 2>&1 | tee "$RESULTS/check-fixtures-fault.log"
+
+      - name: Fork stress test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          unset NODE_ENV
+          rc=0
+          pnpm test:stress 2>&1 | tee "$RESULTS/stress.log" || rc=$?
+          # The result line, kept whether the test passed or not.
+          grep -m1 '^{' "$RESULTS/stress.log" > "$RESULTS/stress.json" || true
+          exit "$rc"
+
+      # check-fixtures keeps its per-run logs and reports in $TMPDIR/mitose-check-* when it
+      # fails (the fault check always leaves one). Keep them for a failed job.
+      - name: Collect check outputs
+        if: failure()
+        run: |
+          mkdir -p "$RESULTS/check-outputs"
+          for d in "${TMPDIR:-/tmp}"/mitose-check-*; do
+            [ -d "$d" ] && cp -r "$d" "$RESULTS/check-outputs/"
+          done
+          ls -R "$RESULTS/check-outputs" || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-${{ matrix.runner }}
+          path: results/
+          if-no-files-found: error
+          retention-days: 30

@@ -4,6 +4,11 @@
 //   - check-fixtures exits non-zero
 //   - every Mitose run (mitose-1, mitose-2, crash-mitose) reports a difference from stock
 //   - nothing else went wrong: stock baselines fine, no run crashed or left no report
+//
+// Runs with MITOSE_SPARES=0: the fault fires only when a child is forked for its worker,
+// not when the pool hands the worker a pre-forked spare. With spares, whether worker 2 gets
+// a fresh fork depends on timing (on 2 cores almost every child is a spare), so the fault
+// could miss a suite. The parity check itself (check-fixtures.mjs) keeps spares on.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -15,8 +20,8 @@ const MITOSE_RUNS = ['mitose-1', 'mitose-2', 'crash-mitose'];
 const here = path.dirname(fileURLToPath(import.meta.url));
 const summaryFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mitose-fault-')), 'summary.json');
 
-console.log(`check-fixtures with MITOSE_FAULT=${FAULT}; it must fail\n`);
-const env = { ...process.env, MITOSE_FAULT: FAULT, CHECK_FIXTURES_SUMMARY: summaryFile };
+console.log(`check-fixtures with MITOSE_FAULT=${FAULT} MITOSE_SPARES=0; it must fail\n`);
+const env = { ...process.env, MITOSE_FAULT: FAULT, MITOSE_SPARES: '0', CHECK_FIXTURES_SUMMARY: summaryFile };
 delete env.NODE_ENV;
 const r = spawnSync(process.execPath, [path.join(here, 'check-fixtures.mjs')], { env, stdio: 'inherit' });
 
